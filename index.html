@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Manutenção ADESI Coating</title>
-<meta name="claude:search" content="Dashboard interativo de manutenção industrial da ADESI Coating com MTTR, MTBF e disponibilidade das máquinas por mês e por grupo, com meta de 90% de disponibilidade. Permite enviar a planilha mensal e acumula o histórico sem apagar meses anteriores. Parecido com um painel de indicadores de manutenção (OEE/TPM).">
+<meta name="claude:search" content="Dashboard interativo de manutenção industrial da ADESI Coating com MTTR, MTBF e disponibilidade das máquinas por mês e por grupo, com meta de 90% de disponibilidade. Atualiza automaticamente pelo dados.csv e permite envio manual de planilha.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1d2330;--mut:#667085;--bd:#e2e5ea;--pri:#2563c9;--ok:#168a5f;--bad:#d4452a;--meta:#b7791f;--sf:#eef1f6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -29,6 +29,10 @@ button{padding:8px 14px;border:1px solid var(--bd);border-radius:8px;background:
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:13px}.how div{background:var(--sf);border-radius:8px;padding:10px}
 #tip{position:fixed;pointer-events:none;background:#111827;color:#fff;padding:6px 9px;border-radius:7px;font-size:12px;display:none;z-index:9;max-width:240px}
 .msg{font-size:13.5px;margin-top:10px}.pill{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;background:var(--sf);font-size:12px}.pill b{color:var(--ok)}
+.sync-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--sf);font-size:13px}
+.sync-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mut);display:inline-block}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--meta)}.dot.err{background:var(--bad)}
 </style>
 </head>
 <body>
@@ -57,116 +61,14 @@ button{padding:8px 14px;border:1px solid var(--bd);border-radius:8px;background:
 <div class="card" style="margin-top:12px"><h2>Como ler os indicadores</h2>
 <div class="how"><div><b>MTTR</b><br>Tempo total de máquina parada ÷ número de falhas. Mede a rapidez do reparo.</div><div><b>MTBF</b><br>Tempo trabalhado ÷ número de falhas. Mede a confiabilidade da máquina.</div><div><b>Disponibilidade</b><br>MTBF ÷ (MTBF + MTTR) × 100. A meta é de 90%.</div></div></div>
 
-<div class="card" style="margin-top:12px"><h2>Atualizar com a planilha do mês</h2>
-<p class="sub">Envie o arquivo MTTR_MTBF (.xlsx ou .xlsm). Os meses que tiverem dados são adicionados ao histórico. Meses anteriores continuam guardados; só o mês que você reenviar é atualizado.</p>
-<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label style="font-size:13px">Ano da planilha <select id="upAno"></select></label><input type="file" id="file" accept=".xlsx,.xlsm"></div>
-<div class="msg" id="msg"></div><div style="margin-top:8px" id="hist"></div></div>
+<div class="card" style="margin-top:12px"><h2>Atualização automática (CSV) e envio manual de planilha</h2>
+<p class="sub">O painel verifica automaticamente o link do <b>dados.csv</b> ao abrir e a cada 60 segundos. Também permite atualizar na hora, alterar o link ou enviar planilha (.xlsx/.xlsm) manualmente.</p>
+<div class="sync-bar">
+  <div class="sync-status"><span class="dot ok" id="syncDot"></span><span id="syncText">Atualização automática ativa (a cada 60s).</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" id="btnReloadCsv">Atualizar agora</button>
+    <button type="button" id="btnToggleCsvUrl">Alterar link CSV</button>
+  </div>
 </div>
-<div id="tip"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script id="seed" type="application/json">{"m":{"2026-01":[[101,1,20437,1005,14],[102,1,7841,445,4],[103,1,7038,30,1],[104,1,0,0,0],[121,2,21710,50,1],[221,3,16500,96,2],[222,3,12485,130,1],[241,3,3584,890,3],[242,3,8887,890,7],[251,4,0,0,0],[252,4,3200,0,0],[261,3,11926,1315,5],[281,3,6005,70,1],[301,5,0,0,0],[311,5,2320,1032,5],[321,5,1474,32,1],[401,6,8850,100,1],[402,6,14465,168,3],[403,6,15960,990,8],[404,6,19524,0,0],[405,0,0,0,0],[406,0,0,0,0],[407,6,17770,0,0],[408,6,995,0,0],[410,7,4880,0,0],[411,7,9955,450,3],[412,7,10705,40,1],[413,7,7318,150,2],[416,7,0,0,0],[418,6,14666,405,3],[419,6,11220,60,1],[421,8,10070,0,0],[502,12,7325,60,1],[503,8,6120,0,0],[601,0,0,0,0],[602,13,13475,30,1],[603,13,0,0,0],[604,13,100,0,0],[605,14,3311,0,0],[606,14,0,0,0],[607,14,0,0,0],[622,0,0,0,0],[700,11,13860,1082,4],[701,10,8534,780,8],[702,10,8055,145,2],[703,10,14913,80,2],[706,9,2126,0,0],[707,9,9036,130,1],[708,9,6660,0,0]],"2026-02":[[101,1,19030,385,8],[102,1,9605,415,5],[103,1,6550,250,4],[104,1,0,0,0],[121,2,28960,80,1],[221,3,14225,545,4],[222,3,19068,828,6],[241,3,10331,280,2],[242,3,15087,190,2],[251,4,0,0,0],[252,4,780,0,0],[261,3,9185,1145,7],[281,3,6641,40,1],[301,5,0,0,0],[311,5,5382,707,2],[321,5,2175,0,0],[401,6,13078,120,1],[402,6,13777,510,2],[403,6,16025,240,4],[404,6,17725,670,4],[405,0,0,0,0],[406,0,0,0,0],[407,6,17880,0,0],[408,6,3760,0,0],[410,7,9240,0,0],[411,7,5805,1280,7],[412,7,10050,0,0],[413,7,8305,35,1],[416,7,0,0,0],[418,6,10468,1065,7],[419,6,13280,60,1],[421,8,8755,210,1],[502,12,0,0,0],[503,8,0,150,1],[601,0,11820,0,0],[602,13,8450,0,0],[603,13,9451,60,1],[604,13,2035,0,0],[605,14,2790,0,0],[606,14,1460,0,0],[607,14,0,0,0],[622,0,3111,68,1],[700,11,14150,110,2],[701,10,6115,662,3],[702,10,9865,335,3],[703,10,15606,160,3],[706,9,1666,0,0],[707,9,8373,0,0],[708,9,8960,0,0]],"2026-03":[[101,1,24325,732,9],[102,1,11407,1265,7],[103,1,6015,350,2],[104,1,0,0,0],[121,2,26416,470,2],[221,3,13904,1026,10],[222,3,18863,495,6],[241,3,8799,653,8],[242,3,17607,560,3],[251,4,930,410,4],[252,4,1145,0,0],[261,3,14947,485,9],[281,3,3958,1860,6],[301,5,0,0,0],[311,5,3200,382,2],[321,5,3894,167,1],[401,6,14822,1090,7],[402,6,15921,25,1],[403,6,15845,1150,14],[404,6,19990,625,4],[405,0,0,0,0],[406,0,0,0,0],[407,6,20620,0,0],[408,6,3963,0,0],[410,7,4819,0,0],[411,7,8750,420,2],[412,7,15820,0,0],[413,7,5240,360,2],[416,7,0,0,0],[418,6,16293,715,3],[419,6,8235,260,1],[421,8,6975,0,0],[502,12,11210,700,5],[503,8,6550,0,0],[601,0,0,0,0],[602,13,11929,0,0],[603,13,450,0,0],[604,13,2726,0,0],[605,14,2660,0,0],[606,14,0,0,0],[607,14,0,0,0],[622,0,2605,240,1],[700,11,15320,987,5],[701,10,9682,110,1],[702,10,9205,65,2],[703,10,18106,440,3],[706,9,2465,0,0],[707,9,10823,20,1],[708,9,9190,152,5]],"2026-04":[[101,1,18686,620,14],[102,1,12162,1575,13],[103,1,10332,575,9],[104,1,0,0,0],[121,2,15857,0,0],[221,3,16471,316,6],[222,3,12242,55,2],[241,3,8014,289,5],[242,3,15003,255,3],[251,4,0,0,0],[252,4,7064.999999999999,238,3],[261,3,14841,745,7],[281,3,8743,690,9],[301,5,0,0,0],[311,5,0,0,0],[321,5,850,0,0],[401,6,12315,920,3],[402,6,14247,330,5],[403,6,12730,120,2],[404,6,17114,444,8],[405,0,0,0,0],[406,0,0,0,0],[407,6,21479,105,1],[408,6,5542,65,1],[410,7,9955,0,0],[411,7,12825,1870,10],[412,7,13950,700,3],[413,7,15285,620,5],[416,7,0,0,0],[418,6,13099,1608,6],[419,6,12005,0,0],[421,8,9700,0,0],[502,12,10590,300,3],[503,8,9360,0,0],[601,0,0,0,0],[602,13,13652,215,4],[603,13,0,0,0],[604,13,310,0,0],[605,14,2743,0,0],[606,14,720,0,0],[607,14,0,0,0],[622,0,420,0,0],[700,11,13085,500,3],[701,10,8839,415,5],[702,10,7955,682,6],[703,10,14985,375,1],[706,9,3771,100,1],[707,9,8607,205,3],[708,9,9715,65,2]],"2026-05":[[101,1,24439,1483,21],[102,1,9816,2750,13],[103,1,7125,515,5],[104,1,960,0,0],[121,2,17828,625,7],[221,3,16056,405,3],[222,3,13774,565,3],[241,3,8665,566,8],[242,3,13906,706,7],[251,4,0,0,0],[252,4,6090,675,6],[261,3,12505,1085,9],[281,3,4635,2250,12],[301,5,390,0,0],[311,5,0,0,0],[321,5,2065,67,1],[401,6,14078,1038,7],[402,6,14379,275,6],[403,6,9095,540,4],[404,6,14291,340,3],[405,0,0,0,0],[406,0,0,0,0],[407,6,17933,270,2],[408,6,5153,750,2],[410,7,8935,365,4],[411,7,10589,1402,9],[412,7,9579,600,4],[413,7,7756,130,2],[416,7,0,0,0],[418,6,13790,903,8],[419,6,9495,355,3],[421,8,4195,270,1],[502,12,4790,100,1],[503,8,6270,270,1],[601,0,0,0,0],[602,13,11917,780,3],[603,13,0,0,0],[604,13,0,0,0],[605,14,1885,0,0],[606,14,0,0,0],[607,14,0,0,0],[622,0,110,0,0],[700,11,15035,975,9],[701,10,6960,360,3],[702,10,8890,150,2],[703,10,16555,710,12],[706,9,5523,193,4],[707,9,7915,567,4],[708,9,6644,292,3]],"2026-06":[[101,1,25156,980,15],[102,1,8329,924,9],[103,1,6593,474,6],[104,1,0,0,0],[121,2,16765,70,3],[221,3,6747,145,3],[222,3,9984,320,2],[241,3,10256,190,2],[242,3,18555,1063,12],[251,4,0,0,0],[252,4,7784,0,0],[261,3,12951,645,9],[281,3,4409,815,4],[301,5,0,0,0],[311,5,0,0,0],[321,5,1978,0,0],[401,6,11474,40,1],[402,6,11544,540,6],[403,6,13607,790,3],[404,6,19275,225,3],[405,0,0,0,0],[406,0,0,0,0],[407,6,19619,40,1],[408,6,4203,315,4],[410,7,5770,285,4],[411,7,13545,537,6],[412,7,7740,0,0],[413,7,7465,305,2],[416,7,0,0,0],[418,6,14637,411,4],[419,6,7505,0,0],[421,8,9430,0,0],[502,12,6470,345,1],[503,8,8610,0,0],[601,0,0,0,0],[602,13,16667,275,2],[603,13,290,0,0],[604,13,540,0,0],[605,14,4085,0,0],[606,14,210,0,0],[607,14,10,0,0],[622,0,680,0,0],[700,11,17035,940,9],[701,10,7616,275,1],[702,10,7860,70,1],[703,10,18931,255,9],[706,9,3488,74,1],[707,9,7520,95,2],[708,9,9248,245,5]],"2026-07":[[101,1,20793,873,18],[102,1,8506,740,9],[103,1,11319,292,8],[104,1,280,0,0],[121,2,22942,560,22],[221,3,6872,1015,13],[222,3,8580,45,2],[241,3,9795,717,7],[242,3,13447,517,11],[251,4,0,0,0],[252,4,8665,110,2],[261,3,13230,190,7],[281,3,7102,20,1],[301,5,0,0,0],[311,5,0,0,0],[321,5,3456,172,2],[401,6,11640,965,7],[402,6,8918,125,3],[403,6,14640,230,6],[404,6,16967,630,6],[405,0,0,0,0],[406,0,0,0,0],[407,6,3260,0,0],[408,6,11817,0,0],[410,7,7165,0,0],[411,7,12867,198,2],[412,7,9465,300,4],[413,7,9054,1283,8],[416,7,0,0,0],[418,6,13877,579,4],[419,6,4126,70,2],[421,8,6617,180,2],[502,12,6745,160,2],[503,8,5985,0,0],[601,0,0,0,0],[602,13,12703,530,6],[603,13,0,0,0],[604,13,888,0,0],[605,14,2465,0,0],[606,14,2750,0,0],[607,14,0,0,0],[622,0,300,0,0],[700,11,17660,660,10],[701,10,11741,140,4],[702,10,9489,225,1],[703,10,19362,1080,13],[706,9,4420,0,0],[707,9,11187,210,4],[708,9,9237,820,7]],"2026-08":[[101,1,29188,959,14],[102,1,7429,715,8],[103,1,4746,215,4],[104,1,0,0,0],[121,2,19230,230,12],[221,3,15799,892,19],[222,3,10224,55,1],[241,3,11562,814,10],[242,3,16013,1159,7],[251,4,0,0,0],[252,4,1917,0,0],[261,3,12892,350,6],[281,3,6458,1043,8],[301,5,0,0,0],[311,5,0,0,0],[321,5,1325,540,1],[401,6,15134,40,1],[402,6,11772,1118,6],[403,6,16435,345,4],[404,6,17701,260,3],[405,0,0,0,0],[406,0,0,0,0],[407,6,3599,0,0],[408,6,4682,422,3],[410,7,4650,60,2],[411,7,9006,92,2],[412,7,5385,0,0],[413,7,6925,100,3],[416,7,0,0,0],[418,6,14498,425,7],[419,6,12087,90,2],[421,8,8710,60,1],[502,12,9005,495,5],[503,8,8381,0,0],[601,0,0,0,0],[602,13,14127,502,6],[603,13,320,0,0],[604,13,510,0,0],[605,14,3805,0,0],[606,14,30,0,0],[607,14,0,0,0],[622,0,625,0,0],[700,11,18072,1630,12],[701,10,7596,100,2],[702,10,7342,255,5],[703,10,19748,250,7],[706,9,4441,0,0],[707,9,9800,77,3],[708,9,5385,70,2]],"2026-09":[[101,1,18608,294,4],[102,1,11504,350,6],[103,1,7598,90,4],[104,1,0,0,0],[121,2,18888,270,3],[221,3,14681,87,5],[222,3,14775,20,2],[241,3,3125,0,0],[242,3,13533,83,2],[251,4,0,0,0],[252,4,1618,140,2],[261,3,13102,165,5],[281,3,9972,500,4],[301,5,0,0,0],[311,5,0,0,0],[321,5,460.00000000000006,0,0],[401,6,12352,627,6],[402,6,13712,360,3],[403,6,14816,250,4],[404,6,13574,205,2],[405,0,0,0,0],[406,0,0,0,0],[407,6,3024,0,0],[408,6,2712,0,0],[410,7,6525,0,0],[411,7,11824,490,4],[412,7,0,0,0],[413,7,10030,325,5],[416,7,0,0,0],[418,6,16087,60,1],[419,6,16720,40,1],[421,8,9895,450,1],[502,12,8855,702,4],[503,8,9617,0,0],[601,0,0,0,0],[602,13,11996,260,3],[603,13,0,0,0],[604,13,0,0,0],[605,14,6656,0,0],[606,14,0,0,0],[607,14,0,0,0],[622,0,0,0,0],[700,11,18225,1332,5],[701,10,8069,362,2],[702,10,9630,220,1],[703,10,21658,343,5],[706,9,4336,0,0],[707,9,10302,235,5],[708,9,8450,354,6]]},"names":{"101":"PLASTIFICADORA I MARIQUINHA","102":"PLASTIFICADORA II ZEUS","103":"PLASTIFICADORA III DERCY","104":"PLASTIFICADORA TETIS","121":"EXTRUSORA BALÃO","221":"IMPRESSORA THUNDER COMAT","222":"IMPRESSORA JÚPITER","241":"IMPRESSORA NOVAGRAF","242":"IMPRESSORA RAMIZINHA IV","251":"IMPRESSORA ROTOGRAVURA I \"MEDUSAS\"","252":"IMPRESSORA ROTOGRAVURA II \"IRIS\"","261":"IMPRESSORA CORAL","281":"IMPRESSORA AMBER","301":"LAMINADORINHA","311":"LAMINADORA SOLVENTE LESS","321":"LAMINADORA RAIBOWN","401":"REBOBINADEIRA \"DIANA\"","402":"REBOBINADEIRA \"GAIA\"","403":"REBOBINADEIRA \"MEDÉA\"","404":"REBOBINADEIRA PROFAMA POP","405":"CORTADEIRA DE PP I","406":"CORTADEIRA DE PP II","407":"REBOBINADEIRA \"ARTEMIS\"","408":"REBOBINADEIRA MASTER","410":"REBOBINADEIRA UTECO","411":"REBOBINADEIRA \"HERA\"","412":"REBOBINADEIRA ROBUSTA","413":"REBOBINADEIRA \"FENIX\"","416":"REBOBINADEIRA MSM","418":"REBOBINADEIRA \"FEBE\"","419":"REBOBINADEIRA IRENE","421":"REBOBINADEIRA EOS","502":"CREPADEIRA DEMÉTER","503":"REBOBINADEIRA CREPE","601":"CORTADEIRA DE FORMATOS I","602":"CORTADEIRA DE FORMATOS II","603":"CORTADEIRA DE FORMATOS III","604":"CORTADEIRA DE FORMATOS IV","605":"CORTADEIRA DE DISCO II","606":"CORTADEIRA DE DISCO III","607":"CORTADEIRA DE DISCO DEISY","622":"GUILHOTINA","700":"COLADEIRA 1","701":"TUBEIRA 1","702":"TUBEIRA 2","703":"TUBEIRA 3","706":"MÁQUINA DE COSTURA 3","707":"MÁQUINA DE COSTURA AUTOMÁTICA","708":"MÁQUINA DE COSTURA AUTOMÁTICA SELENE"},"groups":{"1":"PLASITIFICADORAS","2":"BALÃO","3":"IMPRESSORAS","4":"LAMINADORS","5":"ROTOGRAVURAS","6":"REBOBINADEIRAS COATING","7":"REBOBINADEIRAS BPF","8":"REBOBINADEIRAS CREPE","9":"COSTURAS","10":"TUBEIRAS","11":"COLADEIRA","12":"CREPADEIRA","13":"FORMATOS","14":"DISCOS","0":"OUTROS"}}</script>
-<script>
-const MES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
-const AB=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-const META=90,FIX={'PLASITIFICADORAS':'PLASTIFICADORAS','LAMINADORS':'LAMINADORAS'};
-const $=id=>document.getElementById(id);
-const nf=(v,d=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const seed=JSON.parse($('seed').textContent);
-const S={data:{},names:{...seed.names},groups:{...seed.groups},full:false};
-Object.entries(seed.m).forEach(([k,r])=>S.data[k]={year:+k.slice(0,4),mi:+k.slice(5)-1,rows:r,src:'histórico inicial'});
-let db=null;
-const gname=g=>{const n=S.groups[g]||('Grupo '+g);return FIX[n]||n};
-function agg(rows){let t=0,p=0,f=0;rows.forEach(r=>{t+=r[2];p+=r[3];f+=r[4]});
- return{t,p,f,mttr:f?p/f:null,mtbf:f?t/f:null,disp:(t+p)?t/(t+p)*100:null}}
-function sel(){const ano=+$('fAno').value,g=$('fGrp').value,m=$('fMaq').value,a=+$('fDe').value,b=+$('fAte').value;
- const ms=[];for(let i=a;i<=b;i++){const d=S.data[ano+'-'+String(i+1).padStart(2,'0')];if(d)ms.push({i,rows:d.rows.filter(r=>(g===''||r[1]==g)&&(m===''||r[0]==m))})}
- return{ano,g,ms}}
-function fill(id,opts,val){const e=$(id);e.innerHTML=opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');if(val!==undefined&&opts.some(o=>o[0]==val))e.value=val}
-function setup(){
- const anos=[...new Set(Object.values(S.data).map(d=>d.year))].sort();const cur=$('fAno').value||anos[anos.length-1];
- fill('fAno',anos.map(a=>[a,a]),cur);fill('upAno',anos.map(a=>[a,a]).concat([[anos[anos.length-1]+1,anos[anos.length-1]+1]]),cur);
- const ano=+$('fAno').value,mis=Object.values(S.data).filter(d=>d.year==ano).map(d=>d.mi).sort((a,b)=>a-b);
- const de=$('fDe').value,ate=$('fAte').value;
- fill('fDe',mis.map(i=>[i,MES[i]]),de||mis[0]);fill('fAte',mis.map(i=>[i,MES[i]]),ate||mis[mis.length-1]);
- const rows=mis.flatMap(i=>S.data[ano+'-'+String(i+1).padStart(2,'0')].rows);
- const gs=[...new Set(rows.map(r=>r[1]))].sort((a,b)=>a-b);const g0=$('fGrp').value;
- fill('fGrp',[['','Todos os grupos']].concat(gs.map(g=>[g,gname(g)])),g0);
- fmaq();render()}
-function fmaq(){const ano=+$('fAno').value,g=$('fGrp').value,m0=$('fMaq').value;const seen={};
- Object.values(S.data).filter(d=>d.year==ano).forEach(d=>d.rows.forEach(r=>{if(g===''||r[1]==g)seen[r[0]]=1}));
- fill('fMaq',[['','Todas as máquinas']].concat(Object.keys(seen).map(Number).sort((a,b)=>a-b).map(i=>[i,S.names[i]||i])),m0)}
-const tip=$('tip');
-function showTip(e,t){tip.textContent=t;tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px'}
-function chart(el,type,labels,vals,o){
- const W=640,H=250,L=52,R=14,T=14,B=30,n=labels.length,pw=W-L-R,ph=H-T-B;
- const ok=vals.filter(v=>v!==null);let lo=o.lo??0,hi=o.hi??Math.max(1,...ok)*1.15;
- if(o.auto&&ok.length){lo=Math.floor((Math.min(...ok,META)-2)/5)*5;hi=100}
- const y=v=>T+ph-(v-lo)/(hi-lo)*ph,x=i=>L+pw*(i+.5)/n;let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">`;
- for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--bd)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${nf(v,o.dec||0)}${o.suf||''}</text>`}
- if(o.goal)s+=`<line x1="${L}" x2="${W-R}" y1="${y(o.goal)}" y2="${y(o.goal)}" stroke="var(--meta)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W-R}" y="${y(o.goal)-5}" text-anchor="end" style="fill:var(--meta);font-weight:600">Meta ${o.goal}%</text>`;
- let pts=[];vals.forEach((v,i)=>{if(v!==null)pts.push([x(i),y(v),v,i])});
- if(type==='line'&&pts.length>1)s+=`<polyline fill="none" stroke="var(--pri)" stroke-width="2.5" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/>`;
- pts.forEach(p=>{const c=o.color(p[2]);
-  if(type==='bar'){const w=Math.min(46,pw/n*.6);s+=`<rect x="${p[0]-w/2}" y="${p[1]}" width="${w}" height="${T+ph-p[1]}" rx="3" fill="${c}"/>`}
-  else s+=`<circle cx="${p[0]}" cy="${p[1]}" r="5.5" fill="${c}" stroke="var(--card)" stroke-width="2"/>`;
-  s+=`<text x="${p[0]}" y="${p[1]-8}" text-anchor="middle" style="fill:var(--tx);font-weight:600">${nf(p[2],o.dec||0)}${o.suf||''}</text>`});
- labels.forEach((l,i)=>{s+=`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${l}</text><rect data-i="${i}" x="${L+pw*i/n}" y="${T}" width="${pw/n}" height="${ph}" fill="transparent"/>`});
- if(!ok.length)s+=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Sem dados para o filtro escolhido</text>`;
- el.innerHTML=s+'</svg>';
- el.querySelectorAll('rect[data-i]').forEach(r=>{const i=+r.dataset.i;r.onmousemove=e=>showTip(e,o.tip(i));r.onmouseleave=()=>tip.style.display='none'})}
-const cDisp=v=>v>=META?'var(--ok)':'var(--bad)';
-function render(){
- const{ano,g,ms}=sel();const all=agg(ms.flatMap(m=>m.rows));
- const k=[['Disponibilidade',all.disp===null?'—':nf(all.disp,1)+'%',all.disp===null?'':`<span class="chip" style="background:${cDisp(all.disp)}">${all.disp>=META?'Meta atingida':'Abaixo da meta de 90%'}</span>`],
- ['MTTR (tempo médio de reparo)',all.mttr===null?'—':nf(all.mttr,1)+' min','≈ '+(all.mttr===null?'—':nf(all.mttr/60,1))+' h parada por falha'],
- ['MTBF (tempo médio entre falhas)',all.mtbf===null?'—':nf(all.mtbf)+' min','≈ '+(all.mtbf===null?'—':nf(all.mtbf/60))+' h trabalhando entre falhas'],
- ['Falhas no período',nf(all.f),nf(all.p)+' min parados no total']];
- $('kpis').innerHTML=k.map(x=>`<div class="card kpi"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join('');
- const lb=ms.map(m=>AB[m.i]),A=ms.map(m=>agg(m.rows));
- chart($('cDisp'),'line',lb,A.map(a=>a.disp),{auto:1,goal:META,dec:1,suf:'%',color:cDisp,aria:'Disponibilidade mensal',tip:i=>`${MES[ms[i].i]}: ${A[i].disp===null?'sem dados':nf(A[i].disp,2)+'%'} | falhas: ${A[i].f}`});
- chart($('cMttr'),'bar',lb,A.map(a=>a.mttr),{dec:1,color:()=>'var(--pri)',aria:'MTTR mensal',tip:i=>`${MES[ms[i].i]}: ${A[i].mttr===null?'sem falhas no mês':nf(A[i].mttr,1)+' min por falha'} | ${A[i].f} falhas, ${nf(A[i].p)} min parados`});
- chart($('cMtbf'),'bar',lb,A.map(a=>a.mtbf),{color:()=>'var(--ok)',aria:'MTBF mensal',tip:i=>`${MES[ms[i].i]}: ${A[i].mtbf===null?'sem falhas no mês':nf(A[i].mtbf)+' min entre falhas'} | ${A[i].f} falhas, ${nf(A[i].t)} min trabalhados`});
- const byG={};ms.forEach(m=>m.rows.forEach(r=>(byG[r[1]]=byG[r[1]]||[]).push(r)));
- const G=Object.entries(byG).map(([id,r])=>({id,a:agg(r)})).filter(x=>x.a.t>0&&x.a.disp!==null).sort((a,b)=>a.a.disp-b.a.disp);
- groups(G);
- const byM={};ms.forEach(m=>m.rows.forEach(r=>{(byM[r[0]]=byM[r[0]]||[]).push(r)}));
- const M=Object.entries(byM).map(([id,r])=>({id,g:r[0][1],a:agg(r)})).filter(x=>x.a.t>0).sort((a,b)=>(a.a.disp??101)-(b.a.disp??101));
- const sh=S.full?M:M.slice(0,10);
- $('tbl').innerHTML='<tr><th>Máquina</th><th>Grupo</th><th>Falhas</th><th>Parada (min)</th><th>MTTR</th><th>MTBF</th><th>Disponib.</th></tr>'+sh.map(x=>`<tr><td>${esc(S.names[x.id]||x.id)}</td><td>${esc(gname(x.g))}</td><td>${x.a.f}</td><td>${nf(x.a.p)}</td><td>${x.a.mttr===null?'—':nf(x.a.mttr,1)}</td><td>${x.a.mtbf===null?'—':nf(x.a.mtbf)}</td><td style="color:${cDisp(x.a.disp)};font-weight:600">${nf(x.a.disp,1)}%</td></tr>`).join('');
- $('more').style.display=M.length>10?'':'none';$('more').textContent=S.full?'Mostrar só as 10 primeiras':`Ver todas as ${M.length} máquinas`;
- hist()}
-function groups(G){const W=640,rh=26,H=Math.max(80,G.length*rh+34),L=170,R=50,pw=W-L-R,lo=70,x=v=>L+Math.max(0,(v-lo)/(100-lo))*pw;
- let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Disponibilidade por grupo">`;
- G.forEach((q,i)=>{const yy=10+i*rh,d=q.a.disp;s+=`<g data-g="${q.id}" style="cursor:pointer"><text x="${L-8}" y="${yy+15}" text-anchor="end" style="fill:var(--tx)">${esc(gname(q.id))}</text><rect x="${L}" y="${yy+3}" width="${x(d)-L}" height="18" rx="3" fill="${cDisp(d)}"/><text x="${x(d)+5}" y="${yy+16}" style="fill:var(--tx);font-weight:600">${nf(d,1)}%</text><rect x="0" y="${yy}" width="${W}" height="${rh}" fill="transparent"/></g>`});
- s+=`<line x1="${x(META)}" x2="${x(META)}" y1="4" y2="${H-22}" stroke="var(--meta)" stroke-width="2" stroke-dasharray="6 4"/><text x="${x(META)}" y="${H-8}" text-anchor="middle" style="fill:var(--meta);font-weight:600">Meta 90%</text><text x="${L}" y="${H-8}">70%</text></svg>`;
- const el=$('cGrp');el.innerHTML=G.length?s:'<p class="sub">Sem dados para o filtro escolhido.</p>';
- el.querySelectorAll('g[data-g]').forEach(e=>{const q=G.find(z=>z.id==e.dataset.g);e.onclick=()=>{$('fGrp').value=e.dataset.g;fmaq();render()};e.onmousemove=ev=>showTip(ev,`${gname(q.id)}: ${nf(q.a.disp,2)}% | ${q.a.f} falhas | MTTR ${q.a.mttr===null?'—':nf(q.a.mttr,1)} min | MTBF ${q.a.mtbf===null?'—':nf(q.a.mtbf)} min`);e.onmouseleave=()=>tip.style.display='none'})}
-function hist(){const ks=Object.keys(S.data).sort();$('hist').innerHTML='<div class="sub">Meses guardados no histórico:</div>'+ks.map(k=>{const d=S.data[k];return`<span class="pill" title="${esc(d.src||'')}"><b>✓</b> ${AB[d.mi]}/${d.year}</span>`}).join('')}
-function parse(wb,year){const out=[];MES.forEach((m,mi)=>{const ws=wb.Sheets[m];if(!ws)return;const rows=[],nm={},gp={};
- for(let r=3;r<=59;r++){const v=c=>{const z=ws[c+r];return z&&z.t!=='e'?z.v:undefined};const id=v('A'),n=v('B'),g=v('C');
-  if(typeof id==='number'&&n&&typeof g==='number'){rows.push([id,g,+v('D')||0,+v('E')||0,+v('F')||0]);nm[id]=String(n).trim()}}
- for(let r=60;r<=80;r++){const a=ws['A'+r],b=ws['B'+r];if(a&&b&&typeof a.v==='number'&&typeof b.v==='string')gp[a.v]=b.v.trim()}
- if(rows.reduce((s,r)=>s+r[2],0)>0)out.push({key:year+'-'+String(mi+1).padStart(2,'0'),year,mi,rows,nm,gp})});return out}
-async function persist(d){
- if(db){await db.collection('months').doc(d.key).set({year:d.year,mi:d.mi,rows:JSON.stringify(d.rows),names:JSON.stringify(d.nm),groups:JSON.stringify(d.gp),at:new Date().toISOString()});return}
- const st=JSON.parse(localStorage.getItem('adesi')||'{}');st[d.key]=d;localStorage.setItem('adesi',JSON.stringify(st))}
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const msg=$('msg');msg.textContent='Lendo a planilha…';
- try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),ano=+$('upAno').value,res=parse(wb,ano);
-  if(!res.length){msg.textContent='Não encontrei meses com dados nessa planilha (abas JANEIRO a DEZEMBRO com minutos trabalhados).';return}
-  const log=[];for(const d of res){const novo=!S.data[d.key];try{await persist(d)}catch(err){msg.textContent='Não consegui salvar '+MES[d.mi]+': '+(err.message||err);return}
-   S.data[d.key]={year:d.year,mi:d.mi,rows:d.rows,src:'enviado em '+new Date().toLocaleDateString('pt-BR')+' ('+f.name+')'};Object.assign(S.names,d.nm);Object.assign(S.groups,d.gp);log.push(AB[d.mi]+(novo?' (novo)':' (atualizado)'))}
-  msg.textContent='Pronto! Meses lidos: '+log.join(', ')+'. Os demais meses do histórico foram mantidos.'+(db?'':' Atenção: salvo só neste navegador.');setup()}
- catch(err){msg.textContent='Erro ao ler o arquivo: '+(err.message||err)}e.target.value=''};
-['fAno','fGrp','fMaq','fDe','fAte'].forEach(id=>$(id).onchange=()=>{if(id==='fAno'){$('fDe').innerHTML='';$('fAte').innerHTML='';setup();return}if(id==='fGrp')fmaq();render()});
-$('more').onclick=()=>{S.full=!S.full;render()};
-function merge(id,x){const rows=typeof x.rows==='string'?JSON.parse(x.rows):x.rows;if(!rows)return;S.data[id]={year:x.year,mi:x.mi,rows,src:'enviado em '+(x.at?new Date(x.at).toLocaleDateString('pt-BR'):'—')};
- try{Object.assign(S.names,typeof x.names==='string'?JSON.parse(x.names):x.nm||{});Object.assign(S.groups,typeof x.groups==='string'?JSON.parse(x.groups):x.gp||{})}catch(e){}}
-setup();
-(async()=>{try{if(window.claude){db=await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),10000))])}}catch(e){db=null}
- try{if(db){const snap=await db.collection('months').get();snap.docs.forEach(d=>merge(d.id,d.data()))}
-  else{const st=JSON.parse(localStorage.getItem('adesi')||'{}');Object.entries(st).forEach(([k,v])=>merge(k,v))}}catch(e){}
- setup()})();
-</script>
-</body>
-</html>
+<div id="csvUrlBox" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:var(--sf)">
+  <label style="display
