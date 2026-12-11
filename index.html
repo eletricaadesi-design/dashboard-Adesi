@@ -3,72 +3,965 @@
 <head>
 <meta charset="utf-8">
 <title>Manutenção ADESI Coating</title>
-<meta name="claude:search" content="Dashboard interativo de manutenção industrial da ADESI Coating com MTTR, MTBF e disponibilidade das máquinas por mês e por grupo, com meta de 90% de disponibilidade. Atualiza automaticamente pelo dados.csv e permite envio manual de planilha.">
+<meta name="description" content="Dashboard interativo de manutenção industrial da ADESI Coating com MTTR, MTBF e disponibilidade das máquinas por mês e por grupo, com meta de 90% de disponibilidade.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--tx:#1d2330;--mut:#667085;--bd:#e2e5ea;--pri:#2563c9;--ok:#168a5f;--bad:#d4452a;--meta:#b7791f;--sf:#eef1f6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1d2330;--mut:#667085;--bd:#e2e5ea;--pri:#2563c9;--ok:#168a5f;--bad:#d4452a;--meta:#b7791f;--sf:#eef1f6}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13161c;--card:#1c2029;--tx:#e8ebf0;--mut:#98a2b3;--bd:#2c323e;--pri:#5b9bf0;--ok:#3ec58f;--bad:#f0745a;--meta:#e0a93b;--sf:#242a35}}
 :root[data-theme="dark"]{--bg:#13161c;--card:#1c2029;--tx:#e8ebf0;--mut:#98a2b3;--bd:#2c323e;--pri:#5b9bf0;--ok:#3ec58f;--bad:#f0745a;--meta:#e0a93b;--sf:#242a35}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
-header h1{margin:0;font-size:28px;letter-spacing:-.3px}header p{margin:4px 0 0;color:var(--mut)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:28px;letter-spacing:-.3px}
+header p{margin:4px 0 0;color:var(--mut)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0;padding:12px;background:var(--card);border:1px solid var(--bd);border-radius:12px}
 .bar label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px;flex:1 1 140px}
-select,button,input{font:inherit;color:var(--tx)}select{padding:7px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--sf)}
+select,button,input{font:inherit;color:var(--tx)}
+select{padding:7px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--sf)}
+input[type="text"],input[type="url"]{padding:7px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px}
-.kpi .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}.kpi .v{font-size:32px;font-weight:650;margin:2px 0}.kpi .d{font-size:12.5px;color:var(--mut)}
+.kpi .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:32px;font-weight:650;margin:2px 0}
+.kpi .d{font-size:12.5px;color:var(--mut)}
 .chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:12px;margin-top:12px}
-h2{font-size:16px;margin:0 0 2px}.sub{margin:0 0 8px;font-size:13px;color:var(--mut)}
-svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px}
-.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mut);margin-top:6px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
-button{padding:8px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--sf);cursor:pointer}button.p{background:var(--pri);color:#fff;border-color:var(--pri)}
-.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:13px}.how div{background:var(--sf);border-radius:8px;padding:10px}
-#tip{position:fixed;pointer-events:none;background:#111827;color:#fff;padding:6px 9px;border-radius:7px;font-size:12px;display:none;z-index:9;max-width:240px}
-.msg{font-size:13.5px;margin-top:10px}.pill{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;background:var(--sf);font-size:12px}.pill b{color:var(--ok)}
+h2{font-size:16px;margin:0 0 2px}
+.sub{margin:0 0 8px;font-size:13px;color:var(--mut)}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--mut);font-size:11px}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px}
+button{padding:8px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--sf);cursor:pointer}
+button:hover{filter:brightness(0.97)}
+button.p{background:var(--pri);color:#fff;border-color:var(--pri)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;font-size:13px}
+.how div{background:var(--sf);border-radius:8px;padding:10px}
+#tip{position:fixed;pointer-events:none;background:#111827;color:#fff;padding:6px 9px;border-radius:7px;font-size:12px;display:none;z-index:99;max-width:260px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.msg{font-size:13.5px;margin-top:10px}
+.pill{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;background:var(--sf);font-size:12px}
+.pill b{color:var(--ok)}
 .sync-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--sf);font-size:13px}
 .sync-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--mut);display:inline-block}
-.dot.ok{background:var(--ok)}.dot.warn{background:var(--meta)}.dot.err{background:var(--bad)}
+.dot.ok{background:var(--ok)}
+.dot.warn{background:var(--meta)}
+.dot.err{background:var(--bad)}
+.upload-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.empty-box{padding:28px 16px;text-align:center;color:var(--mut);font-size:13.5px}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><h1>Manutenção ADESI Coating</h1><p>Acompanhamento mensal de MTTR, MTBF e Disponibilidade das máquinas, por grupo e por equipamento.</p></header>
+<header>
+  <div>
+    <h1>Manutenção ADESI Coating</h1>
+    <p>Acompanhamento mensal de MTTR, MTBF e Disponibilidade das máquinas, por grupo e por equipamento.</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button type="button" id="btnTheme">Tema: Automático</button>
+  </div>
+</header>
 
 <div class="bar">
-<label>Ano<select id="fAno"></select></label>
-<label>Grupo de máquinas<select id="fGrp"></select></label>
-<label>Máquina<select id="fMaq"></select></label>
-<label>Do mês<select id="fDe"></select></label>
-<label>Até o mês<select id="fAte"></select></label>
+  <label>Ano<select id="fAno"></select></label>
+  <label>Grupo de máquinas<select id="fGrp"></select></label>
+  <label>Máquina<select id="fMaq"></select></label>
+  <label>Do mês<select id="fDe"></select></label>
+  <label>Até o mês<select id="fAte"></select></label>
 </div>
 
 <div class="kpis" id="kpis"></div>
 
 <div class="grid">
-<div class="card"><h2>Disponibilidade mensal (meta 90%)</h2><p class="sub">Percentual do tempo em que as máquinas ficaram prontas para produzir. Quanto mais alto, melhor. Pontos vermelhos estão abaixo da meta.</p><div id="cDisp"></div><div class="leg"><span><i style="background:var(--ok)"></i>Atingiu a meta (≥ 90%)</span><span><i style="background:var(--bad)"></i>Abaixo da meta</span><span><i style="background:var(--meta)"></i>Linha tracejada = meta de 90%</span></div></div>
-<div class="card"><h2>MTTR mensal: tempo médio de reparo</h2><p class="sub">Em média, quantos minutos a máquina fica parada a cada falha até voltar a operar. Quanto menor, melhor.</p><div id="cMttr"></div><div class="leg"><span><i style="background:var(--pri)"></i>Minutos parados por falha (parada total ÷ nº de falhas)</span></div></div>
-<div class="card"><h2>MTBF mensal: tempo médio entre falhas</h2><p class="sub">Em média, quantos minutos a máquina trabalha antes de apresentar uma nova falha. Quanto maior, melhor.</p><div id="cMtbf"></div><div class="leg"><span><i style="background:var(--ok)"></i>Minutos trabalhados entre falhas (tempo trabalhado ÷ nº de falhas)</span></div></div>
-<div class="card"><h2>Disponibilidade por grupo no período</h2><p class="sub">Compara os grupos de máquinas no período escolhido. Clique em uma barra para filtrar o painel por aquele grupo.</p><div id="cGrp"></div><div class="leg"><span><i style="background:var(--ok)"></i>Meta atingida</span><span><i style="background:var(--bad)"></i>Abaixo de 90%</span></div></div>
-</div>
-
-<div class="card" style="margin-top:12px"><h2>Máquinas: da menor para a maior disponibilidade</h2><p class="sub">Use para achar onde agir primeiro. Considera os filtros acima. Valores de MTTR e MTBF em minutos.</p><div class="scroll"><table id="tbl"></table></div><p><button id="more"></button></p></div>
-
-<div class="card" style="margin-top:12px"><h2>Como ler os indicadores</h2>
-<div class="how"><div><b>MTTR</b><br>Tempo total de máquina parada ÷ número de falhas. Mede a rapidez do reparo.</div><div><b>MTBF</b><br>Tempo trabalhado ÷ número de falhas. Mede a confiabilidade da máquina.</div><div><b>Disponibilidade</b><br>MTBF ÷ (MTBF + MTTR) × 100. A meta é de 90%.</div></div></div>
-
-<div class="card" style="margin-top:12px"><h2>Atualização automática (CSV) e envio manual de planilha</h2>
-<p class="sub">O painel verifica automaticamente o link do <b>dados.csv</b> ao abrir e a cada 60 segundos. Também permite atualizar na hora, alterar o link ou enviar planilha (.xlsx/.xlsm) manualmente.</p>
-<div class="sync-bar">
-  <div class="sync-status"><span class="dot ok" id="syncDot"></span><span id="syncText">Atualização automática ativa (a cada 60s).</span></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <button type="button" id="btnReloadCsv">Atualizar agora</button>
-    <button type="button" id="btnToggleCsvUrl">Alterar link CSV</button>
+  <div class="card">
+    <h2>Disponibilidade mensal (meta 90%)</h2>
+    <p class="sub">Percentual do tempo em que as máquinas ficaram prontas para produzir. Quanto mais alto, melhor. Pontos vermelhos estão abaixo da meta.</p>
+    <div id="cDisp"></div>
+    <div class="leg">
+      <span><i style="background:var(--ok)"></i>Atingiu a meta (≥ 90%)</span>
+      <span><i style="background:var(--bad)"></i>Abaixo da meta</span>
+      <span><i style="background:var(--meta)"></i>Linha tracejada = meta de 90%</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>MTTR mensal: tempo médio de reparo</h2>
+    <p class="sub">Em média, quantos minutos a máquina fica parada a cada falha até voltar a operar. Quanto menor, melhor.</p>
+    <div id="cMttr"></div>
+    <div class="leg"><span><i style="background:var(--pri)"></i>Minutos parados por falha (parada total ÷ nº de falhas)</span></div>
+  </div>
+  <div class="card">
+    <h2>MTBF mensal: tempo médio entre falhas</h2>
+    <p class="sub">Em média, quantos minutos a máquina trabalha antes de apresentar uma nova falha. Quanto maior, melhor.</p>
+    <div id="cMtbf"></div>
+    <div class="leg"><span><i style="background:var(--ok)"></i>Minutos trabalhados entre falhas (tempo trabalhado ÷ nº de falhas)</span></div>
+  </div>
+  <div class="card">
+    <h2>Disponibilidade por grupo no período</h2>
+    <p class="sub">Compara os grupos de máquinas no período escolhido. Clique em uma barra para filtrar o painel por aquele grupo.</p>
+    <div id="cGrp"></div>
+    <div class="leg">
+      <span><i style="background:var(--ok)"></i>Meta atingida</span>
+      <span><i style="background:var(--bad)"></i>Abaixo de 90%</span>
+    </div>
   </div>
 </div>
-<div id="csvUrlBox" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:var(--sf)">
-  <label style="display
+
+<div class="card" style="margin-top:12px">
+  <h2>Máquinas: da menor para a maior disponibilidade</h2>
+  <p class="sub">Use para achar onde agir primeiro. Considera os filtros acima. Valores de MTTR e MTBF em minutos.</p>
+  <div class="scroll"><table id="tbl"></table></div>
+  <p style="margin-bottom:0"><button type="button" id="more" style="display:none"></button></p>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <h2>Como ler os indicadores</h2>
+  <div class="how">
+    <div><b>MTTR</b><br>Tempo total de máquina parada ÷ número de falhas. Mede a rapidez do reparo.</div>
+    <div><b>MTBF</b><br>Tempo trabalhado ÷ número de falhas. Mede a confiabilidade da máquina.</div>
+    <div><b>Disponibilidade</b><br>MTBF ÷ (MTBF + MTTR) × 100. A meta é de 90%.</div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <h2>Atualização automática (CSV) e envio manual de planilha</h2>
+  <p class="sub">O painel verifica automaticamente o link do <b>dados.csv</b> ao abrir e a cada 60 segundos. Também permite atualizar na hora, alterar o link ou enviar planilha (.xlsx/.xlsm/.csv) manualmente.</p>
+  <div class="sync-bar">
+    <div class="sync-status">
+      <span class="dot ok" id="syncDot"></span>
+      <span id="syncText">Atualização automática ativa (a cada 60s).</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="p" id="btnReloadCsv">Atualizar agora</button>
+      <button type="button" id="btnToggleCsvUrl">Alterar link CSV</button>
+      <button type="button" id="btnSampleData">Carregar dados de exemplo</button>
+    </div>
+  </div>
+
+  <div id="csvUrlBox" style="display:none;margin-top:10px;padding:12px;border-radius:8px;background:var(--sf)">
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+      <span>URL ou caminho do arquivo CSV (ex.: <code>./dados.csv</code>)</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input type="text" id="csvUrlInput" style="flex:1 1 260px" placeholder="./dados.csv">
+        <button type="button" class="p" id="btnSaveCsvUrl">Salvar e carregar</button>
+      </div>
+    </label>
+  </div>
+
+  <div class="upload-row">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <span>Enviar planilha (.xlsx, .xlsm, .csv):</span>
+      <input type="file" id="fileInput" accept=".xlsx,.xlsm,.csv">
+    </label>
+  </div>
+
+  <div class="msg" id="statusMsg"></div>
+  <div id="colPills" style="margin-top:8px"></div>
+</div>
+</div>
+
+<div id="tip"></div>
+
+<script>
+(function(){
+  const META = 90;
+  const MESES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  const STORAGE_URL_KEY = "adesi_csv_url_v1";
+  const STORAGE_THEME_KEY = "adesi_theme_v1";
+
+  const SAMPLE_ROWS = [
+    {ano:2026,mes:1,grupo:"Coating",maquina:"Coater 01",tempo_trabalhado:38000,tempo_parado:2100,falhas:14},
+    {ano:2026,mes:1,grupo:"Coating",maquina:"Coater 02",tempo_trabalhado:39500,tempo_parado:1500,falhas:10},
+    {ano:2026,mes:1,grupo:"Secagem",maquina:"Túnel Secagem A",tempo_trabalhado:41000,tempo_parado:900,falhas:6},
+    {ano:2026,mes:1,grupo:"Corte",maquina:"Slitter 01",tempo_trabalhado:36000,tempo_parado:4200,falhas:21},
+    {ano:2026,mes:2,grupo:"Coating",maquina:"Coater 01",tempo_trabalhado:37200,tempo_parado:2600,falhas:16},
+    {ano:2026,mes:2,grupo:"Coating",maquina:"Coater 02",tempo_trabalhado:38900,tempo_parado:1300,falhas:9},
+    {ano:2026,mes:2,grupo:"Secagem",maquina:"Túnel Secagem A",tempo_trabalhado:40200,tempo_parado:1100,falhas:7},
+    {ano:2026,mes:2,grupo:"Corte",maquina:"Slitter 01",tempo_trabalhado:35000,tempo_parado:4800,falhas:24},
+    {ano:2026,mes:3,grupo:"Coating",maquina:"Coater 01",tempo_trabalhado:39800,tempo_parado:1600,falhas:11},
+    {ano:2026,mes:3,grupo:"Coating",maquina:"Coater 02",tempo_trabalhado:40500,tempo_parado:950,falhas:7},
+    {ano:2026,mes:3,grupo:"Secagem",maquina:"Túnel Secagem A",tempo_trabalhado:41600,tempo_parado:700,falhas:5},
+    {ano:2026,mes:3,grupo:"Corte",maquina:"Slitter 01",tempo_trabalhado:37500,tempo_parado:3100,falhas:17},
+    {ano:2026,mes:4,grupo:"Coating",maquina:"Coater 01",tempo_trabalhado:40100,tempo_parado:1400,falhas:9},
+    {ano:2026,mes:4,grupo:"Coating",maquina:"Coater 02",tempo_trabalhado:41200,tempo_parado:800,falhas:6},
+    {ano:2026,mes:4,grupo:"Secagem",maquina:"Túnel Secagem A",tempo_trabalhado:42000,tempo_parado:600,falhas:4},
+    {ano:2026,mes:4,grupo:"Corte",maquina:"Slitter 01",tempo_trabalhado:38800,tempo_parado:2400,falhas:13}
+  ];
+
+  let rawData = [];
+  let showAllRows = false;
+  let csvUrl = localStorage.getItem(STORAGE_URL_KEY) || "./dados.csv";
+
+  const $ = id => document.getElementById(id);
+  const tip = $("tip");
+
+  function setStatus(type, text, detail) {
+    const dot = $("syncDot");
+    dot.className = "dot " + (type || "ok");
+    $("syncText").textContent = text;
+    $("statusMsg").innerHTML = detail ? detail : "";
+  }
+
+  function renderColPills(headers) {
+    if (!headers || !headers.length) {
+      $("colPills").innerHTML = "";
+      return;
+    }
+    $("colPills").innerHTML = headers.map(h => `<span class="pill">Coluna: <b>${escapeHtml(h)}</b></span>`).join("");
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+  }
+
+  function parseNumber(val) {
+    if (typeof val === "number") return Number.isFinite(val) ? val : 0;
+    if (val === null || val === undefined) return 0;
+    let s = String(val).trim();
+    if (!s) return 0;
+    s = s.replace(/\s+/g, "");
+    if (s.includes(",") && s.includes(".")) {
+      if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else {
+        s = s.replace(/,/g, "");
+      }
+    } else if (s.includes(",")) {
+      s = s.replace(",", ".");
+    }
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function parseMes(val) {
+    if (typeof val === "number") {
+      const m = Math.round(val);
+      return m >= 1 && m <= 12 ? m : null;
+    }
+    const s = String(val ?? "").trim().toLowerCase();
+    if (!s) return null;
+    const num = parseInt(s, 10);
+    if (!Number.isNaN(num) && num >= 1 && num <= 12 && String(num) === s) return num;
+    const map = {
+      jan:1, janeiro:1, fev:2, fevereiro:2, mar:3, março:3, marco:3,
+      abr:4, abril:4, mai:5, maio:5, jun:6, junho:6,
+      jul:7, julho:7, ago:8, agosto:8, set:9, setembro:9,
+      out:10, outubro:10, nov:11, novembro:11, dez:12, dezembro:12
+    };
+    for (const k of Object.keys(map)) {
+      if (s.startsWith(k)) return map[k];
+    }
+    return null;
+  }
+
+  function normalizeKey(k) {
+    return String(k || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+  }
+
+  function normalizeRows(records) {
+    if (!Array.isArray(records) || !records.length) return [];
+    const headers = Object.keys(records[0]);
+    renderColPills(headers);
+
+    const out = [];
+    for (const r of records) {
+      const norm = {};
+      for (const [k, v] of Object.entries(r)) {
+        norm[normalizeKey(k)] = v;
+      }
+
+      const anoRaw = norm.ano ?? norm.year ?? norm.exercicio ?? new Date().getFullYear();
+      const ano = Math.round(parseNumber(anoRaw)) || new Date().getFullYear();
+      const mes = parseMes(norm.mes ?? norm.month ?? norm.periodo ?? 1) || 1;
+      const grupo = String(norm.grupo ?? norm.grupo_de_maquinas ?? norm.setor ?? norm.area ?? norm.linha ?? "Geral").trim() || "Geral";
+      const maquina = String(norm.maquina ?? norm.equipamento ?? norm.ativo ?? norm.recurso ?? "").trim();
+      if (!maquina) continue;
+
+      const tempoTrabalhado = Math.max(0, parseNumber(
+        norm.tempo_trabalhado ?? norm.uptime ?? norm.horas_trabalhadas ?? norm.tempo_operacao ?? norm.operating_time ?? 0
+      ));
+      const tempoParado = Math.max(0, parseNumber(
+        norm.tempo_parado ?? norm.downtime ?? norm.parada ?? norm.tempo_indisponivel ?? norm.manutencao ?? 0
+      ));
+      const falhas = Math.max(0, parseNumber(
+        norm.falhas ?? norm.n_falhas ?? norm.num_falhas ?? norm.quebras ?? norm.ocorrencias ?? norm.failures ?? 0
+      ));
+
+      out.push({
+        ano,
+        mes,
+        grupo,
+        maquina,
+        tempo_trabalhado: tempoTrabalhado,
+        tempo_parado: tempoParado,
+        falhas
+      });
+    }
+    return out;
+  }
+
+  function parseCsvText(text) {
+    const clean = String(text || "").replace(/^﻿/, "").trim();
+    if (!clean) return [];
+    const firstLine = clean.split(/
+?
+/)[0] || "";
+    const semiCount = (firstLine.match(/;/g) || []).length;
+    const commaCount = (firstLine.match(/,/g) || []).length;
+    const delim = semiCount > commaCount ? ";" : ",";
+
+    const rows = [];
+    let cur = [];
+    let field = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      const next = clean[i + 1];
+      if (inQuotes) {
+        if (ch === '"' && next === '"') {
+          field += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          field += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === delim) {
+          cur.push(field);
+          field = "";
+        } else if (ch === "
+" || (ch === "
+" && next === "
+")) {
+          cur.push(field);
+          rows.push(cur);
+          cur = [];
+          field = "";
+          if (ch === "
+") i++;
+        } else {
+          field += ch;
+        }
+      }
+    }
+    if (field.length > 0 || cur.length > 0) {
+      cur.push(field);
+      rows.push(cur);
+    }
+    if (rows.length < 2) return [];
+    const headers = rows[0].map(h => h.trim());
+    const objs = [];
+    for (let r = 1; r < rows.length; r++) {
+      if (rows[r].every(c => String(c || "").trim() === "")) continue;
+      const obj = {};
+      headers.forEach((h, idx) => {
+        obj[h] = rows[r][idx] ?? "";
+      });
+      objs.push(obj);
+    }
+    return objs;
+  }
+
+  function calcMetrics(tempoTrabalhado, tempoParado, falhas) {
+    const tt = Math.max(0, tempoTrabalhado || 0);
+    const tp = Math.max(0, tempoParado || 0);
+    const f = Math.max(0, falhas || 0);
+
+    const mttr = f > 0 ? tp / f : 0;
+    const mtbf = f > 0 ? tt / f : tt;
+    const denom = mtbf + mttr;
+    let disp = 100;
+    if (f === 0 && tt === 0 && tp === 0) {
+      disp = 100;
+    } else if (denom > 0) {
+      disp = (mtbf / denom) * 100;
+    } else if (tt + tp > 0) {
+      disp = (tt / (tt + tp)) * 100;
+    }
+    return { mttr, mtbf, disp, tempo_trabalhado: tt, tempo_parado: tp, falhas: f };
+  }
+
+  function populateFilters() {
+    const anos = [...new Set(rawData.map(d => d.ano))].sort((a,b) => b - a);
+    const prevAno = $("fAno").value;
+    $("fAno").innerHTML = anos.length
+      ? anos.map(a => `<option value="${a}">${a}</option>`).join("")
+      : `<option value="">—</option>`;
+    if (anos.includes(Number(prevAno))) $("fAno").value = prevAno;
+
+    const anoSel = Number($("fAno").value);
+    const byAno = rawData.filter(d => !anoSel || d.ano === anoSel);
+
+    const grupos = [...new Set(byAno.map(d => d.grupo))].sort((a,b) => a.localeCompare(b, "pt-BR"));
+    const prevGrp = $("fGrp").value;
+    $("fGrp").innerHTML = `<option value="__ALL__">Todos os grupos</option>` +
+      grupos.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("");
+    if (prevGrp === "__ALL__" || grupos.includes(prevGrp)) $("fGrp").value = prevGrp;
+
+    const grpSel = $("fGrp").value;
+    const byGrp = byAno.filter(d => grpSel === "__ALL__" || d.grupo === grpSel);
+    const maquinas = [...new Set(byGrp.map(d => d.maquina))].sort((a,b) => a.localeCompare(b, "pt-BR"));
+    const prevMaq = $("fMaq").value;
+    $("fMaq").innerHTML = `<option value="__ALL__">Todas as máquinas</option>` +
+      maquinas.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+    if (prevMaq === "__ALL__" || maquinas.includes(prevMaq)) $("fMaq").value = prevMaq;
+
+    const meses = [...new Set(byGrp.map(d => d.mes))].sort((a,b) => a - b);
+    const minM = meses.length ? meses[0] : 1;
+    const maxM = meses.length ? meses[meses.length - 1] : 12;
+
+    const prevDe = Number($("fDe").value);
+    const prevAte = Number($("fAte").value);
+
+    $("fDe").innerHTML = MESES.map((nome, idx) => `<option value="${idx+1}">${nome}</option>`).join("");
+    $("fAte").innerHTML = MESES.map((nome, idx) => `<option value="${idx+1}">${nome}</option>`).join("");
+
+    $("fDe").value = (prevDe >= 1 && prevDe <= 12) ? prevDe : minM;
+    $("fAte").value = (prevAte >= 1 && prevAte <= 12) ? prevAte : maxM;
+
+    if (Number($("fDe").value) > Number($("fAte").value)) {
+      $("fAte").value = $("fDe").value;
+    }
+  }
+
+  function getFilteredData() {
+    const anoSel = Number($("fAno").value);
+    const grpSel = $("fGrp").value;
+    const maqSel = $("fMaq").value;
+    let de = Number($("fDe").value) || 1;
+    let ate = Number($("fAte").value) || 12;
+    if (de > ate) [de, ate] = [ate, de];
+
+    return rawData.filter(d => {
+      if (anoSel && d.ano !== anoSel) return false;
+      if (grpSel && grpSel !== "__ALL__" && d.grupo !== grpSel) return false;
+      if (maqSel && maqSel !== "__ALL__" && d.maquina !== maqSel) return false;
+      if (d.mes < de || d.mes > ate) return false;
+      return true;
+    });
+  }
+
+  function getFilteredWithoutMachine() {
+    const anoSel = Number($("fAno").value);
+    const grpSel = $("fGrp").value;
+    let de = Number($("fDe").value) || 1;
+    let ate = Number($("fAte").value) || 12;
+    if (de > ate) [de, ate] = [ate, de];
+
+    return rawData.filter(d => {
+      if (anoSel && d.ano !== anoSel) return false;
+      if (grpSel && grpSel !== "__ALL__" && d.grupo !== grpSel) return false;
+      if (d.mes < de || d.mes > ate) return false;
+      return true;
+    });
+  }
+
+  function fmtNum(n, dec = 1) {
+    if (!Number.isFinite(n)) return "0,0";
+    return n.toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
+  function fmtInt(n) {
+    return Math.round(n || 0).toLocaleString("pt-BR");
+  }
+
+  function renderKpis(rows) {
+    if (!rows.length) {
+      $("kpis").innerHTML = `<div class="card kpi"><div class="l">Sem dados</div><div class="v">—</div><div class="d">Nenhum registro encontrado para os filtros selecionados.</div></div>`;
+      return;
+    }
+    const totTT = rows.reduce((s, r) => s + r.tempo_trabalhado, 0);
+    const totTP = rows.reduce((s, r) => s + r.tempo_parado, 0);
+    const totF = rows.reduce((s, r) => s + r.falhas, 0);
+    const m = calcMetrics(totTT, totTP, totF);
+    const okMeta = m.disp >= META;
+    const diff = m.disp - META;
+
+    $("kpis").innerHTML = `
+      <div class="card kpi">
+        <div class="l">Disponibilidade</div>
+        <div class="v" style="color:${okMeta ? "var(--ok)" : "var(--bad)"}">${fmtNum(m.disp, 1)}%</div>
+        <div class="d">
+          <span class="chip" style="background:${okMeta ? "var(--ok)" : "var(--bad)"}">${okMeta ? "Meta atingida" : "Abaixo da meta"}</span>
+          <span style="margin-left:6px">${diff >= 0 ? "+" : ""}${fmtNum(diff, 1)} p.p. vs 90%</span>
+        </div>
+      </div>
+      <div class="card kpi">
+        <div class="l">MTTR médio</div>
+        <div class="v" style="color:var(--pri)">${fmtNum(m.mttr, 1)} <span style="font-size:16px;font-weight:500">min</span></div>
+        <div class="d">Parada total: ${fmtInt(totTP)} min</div>
+      </div>
+      <div class="card kpi">
+        <div class="l">MTBF médio</div>
+        <div class="v" style="color:var(--ok)">${fmtNum(m.mtbf, 1)} <span style="font-size:16px;font-weight:500">min</span></div>
+        <div class="d">Tempo trabalhado: ${fmtInt(totTT)} min</div>
+      </div>
+      <div class="card kpi">
+        <div class="l">Total de falhas</div>
+        <div class="v">${fmtInt(totF)}</div>
+        <div class="d">${new Set(rows.map(r => r.maquina)).size} máquina(s) no recorte</div>
+      </div>
+    `;
+  }
+
+  function showTip(evt, html) {
+    tip.innerHTML = html;
+    tip.style.display = "block";
+    moveTip(evt);
+  }
+  function moveTip(evt) {
+    const pad = 14;
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    const rect = tip.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 8) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 8) y = evt.clientY - rect.height - pad;
+    tip.style.left = Math.max(8, x) + "px";
+    tip.style.top = Math.max(8, y) + "px";
+  }
+  function hideTip() {
+    tip.style.display = "none";
+  }
+
+  function renderMonthlyLineChart(containerId, rows, metricKey, opts) {
+    const el = $(containerId);
+    let de = Number($("fDe").value) || 1;
+    let ate = Number($("fAte").value) || 12;
+    if (de > ate) [de, ate] = [ate, de];
+
+    const months = [];
+    for (let m = de; m <= ate; m++) {
+      const mRows = rows.filter(r => r.mes === m);
+      if (mRows.length) {
+        const tt = mRows.reduce((s, r) => s + r.tempo_trabalhado, 0);
+        const tp = mRows.reduce((s, r) => s + r.tempo_parado, 0);
+        const f = mRows.reduce((s, r) => s + r.falhas, 0);
+        const calc = calcMetrics(tt, tp, f);
+        months.push({ mes: m, label: MESES[m - 1], val: calc[metricKey], raw: calc });
+      } else {
+        months.push({ mes: m, label: MESES[m - 1], val: null, raw: null });
+      }
+    }
+
+    const validPts = months.filter(p => p.val !== null);
+    if (!validPts.length) {
+      el.innerHTML = `<div class="empty-box">Sem dados mensais para o período selecionado.</div>`;
+      return;
+    }
+
+    const W = 540, H = 220;
+    const padL = 44, padR = 16, padT = 18, padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    let minY = opts.minY ?? 0;
+    let maxY = opts.maxY ?? Math.max(...validPts.map(p => p.val), 10);
+    if (opts.goalLine !== undefined) {
+      maxY = Math.max(maxY, opts.goalLine + 5);
+    }
+    if (maxY === minY) maxY = minY + 10;
+
+    const xFor = i => padL + (months.length === 1 ? plotW / 2 : (i / (months.length - 1)) * plotW);
+    const yFor = v => padT + plotH - ((v - minY) / (maxY - minY)) * plotH;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(opts.ariaLabel || "")}">`;
+
+    const ticks = 4;
+    for (let t = 0; t <= ticks; t++) {
+      const val = minY + ((maxY - minY) * t) / ticks;
+      const y = yFor(val);
+      svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="2,2"/>`;
+      svg += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end">${fmtNum(val, 0)}${opts.suffix || ""}</text>`;
+    }
+
+    if (opts.goalLine !== undefined && opts.goalLine >= minY && opts.goalLine <= maxY) {
+      const gy = yFor(opts.goalLine);
+      svg += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}" stroke="var(--meta)" stroke-width="1.6" stroke-dasharray="5,4"/>`;
+      svg += `<text x="${W - padR - 2}" y="${(gy - 4).toFixed(1)}" text-anchor="end" style="fill:var(--meta);font-weight:600">Meta ${opts.goalLine}%</text>`;
+    }
+
+    months.forEach((p, i) => {
+      svg += `<text x="${xFor(i).toFixed(1)}" y="${H - 7}" text-anchor="middle">${p.label}</text>`;
+    });
+
+    const linePts = validPts.map(p => {
+      const idx = months.findIndex(m => m.mes === p.mes);
+      return `${xFor(idx).toFixed(1)},${yFor(p.val).toFixed(1)}`;
+    });
+
+    if (linePts.length > 1) {
+      svg += `<polyline fill="none" stroke="${opts.lineColor || "var(--pri)"}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${linePts.join(" ")}"/>`;
+    }
+
+    months.forEach((p, i) => {
+      if (p.val === null) return;
+      const cx = xFor(i);
+      const cy = yFor(p.val);
+      const ptColor = opts.pointColorFn ? opts.pointColorFn(p.val) : (opts.lineColor || "var(--pri)");
+      const tipHtml = `<b>${p.label}</b><br>${opts.title}: <b>${fmtNum(p.val, 1)}${opts.suffix || ""}</b><br>Falhas: ${fmtInt(p.raw.falhas)} | Parada: ${fmtInt(p.raw.tempo_parado)} min`;
+      svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${ptColor}" stroke="var(--card)" stroke-width="1.5" style="cursor:pointer" data-tip="${escapeHtml(tipHtml)}"/>`;
+    });
+
+    svg += `</svg>`;
+    el.innerHTML = svg;
+
+    el.querySelectorAll("[data-tip]").forEach(node => {
+      node.addEventListener("mouseenter", e => showTip(e, node.getAttribute("data-tip")));
+      node.addEventListener("mousemove", moveTip);
+      node.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderGroupBarChart(rows) {
+    const el = $("cGrp");
+    if (!rows.length) {
+      el.innerHTML = `<div class="empty-box">Sem dados de grupos para o período selecionado.</div>`;
+      return;
+    }
+
+    const byGrp = new Map();
+    for (const r of rows) {
+      if (!byGrp.has(r.grupo)) {
+        byGrp.set(r.grupo, { grupo: r.grupo, tt: 0, tp: 0, f: 0 });
+      }
+      const g = byGrp.get(r.grupo);
+      g.tt += r.tempo_trabalhado;
+      g.tp += r.tempo_parado;
+      g.f += r.falhas;
+    }
+
+    const items = [...byGrp.values()]
+      .map(g => ({ ...g, metrics: calcMetrics(g.tt, g.tp, g.f) }))
+      .sort((a, b) => a.metrics.disp - b.metrics.disp);
+
+    const W = 540;
+    const rowH = 34;
+    const padL = 120, padR = 54, padT = 10, padB = 22;
+    const H = Math.max(130, padT + padB + items.length * rowH);
+    const plotW = W - padL - padR;
+    const activeGrp = $("fGrp").value;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Disponibilidade por grupo">`;
+
+    [0, 50, 90, 100].forEach(tick => {
+      const x = padL + (tick / 100) * plotW;
+      svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="currentColor" stroke-opacity="${tick === 90 ? "0.35" : "0.12"}" stroke-dasharray="${tick === 90 ? "4,3" : "2,2"}"/>`;
+      svg += `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="middle">${tick}%</text>`;
+    });
+
+    items.forEach((it, idx) => {
+      const y = padT + idx * rowH + 6;
+      const barH = 20;
+      const disp = Math.max(0, Math.min(100, it.metrics.disp));
+      const bw = (disp / 100) * plotW;
+      const ok = it.metrics.disp >= META;
+      const fill = ok ? "var(--ok)" : "var(--bad)";
+      const isSelected = activeGrp === it.grupo;
+      const tipHtml = `<b>${escapeHtml(it.grupo)}</b><br>Disponibilidade: <b>${fmtNum(it.metrics.disp, 1)}%</b><br>MTTR: ${fmtNum(it.metrics.mttr, 1)} min | MTBF: ${fmtNum(it.metrics.mtbf, 1)} min<br><i>Clique para filtrar</i>`;
+
+      svg += `<text x="${padL - 8}" y="${(y + 14).toFixed(1)}" text-anchor="end" style="font-weight:${isSelected ? "700" : "500"};fill:${isSelected ? "var(--pri)" : "var(--tx)"}">${escapeHtml(it.grupo)}</text>`;
+      svg += `<rect x="${padL}" y="${y}" width="${Math.max(2, bw).toFixed(1)}" height="${barH}" rx="4" fill="${fill}" opacity="${isSelected ? "1" : "0.9"}" style="cursor:pointer" data-grp="${escapeHtml(it.grupo)}" data-tip="${escapeHtml(tipHtml)}"/>`;
+      svg += `<text x="${(padL + bw + 6).toFixed(1)}" y="${(y + 14).toFixed(1)}" style="fill:var(--tx);font-weight:600">${fmtNum(it.metrics.disp, 1)}%</text>`;
+    });
+
+    svg += `</svg>`;
+    el.innerHTML = svg;
+
+    el.querySelectorAll("[data-tip]").forEach(node => {
+      node.addEventListener("mouseenter", e => showTip(e, node.getAttribute("data-tip")));
+      node.addEventListener("mousemove", moveTip);
+      node.addEventListener("mouseleave", hideTip);
+    });
+
+    el.querySelectorAll("[data-grp]").forEach(node => {
+      node.addEventListener("click", () => {
+        const grp = node.getAttribute("data-grp");
+        $("fGrp").value = $("fGrp").value === grp ? "__ALL__" : grp;
+        populateFilters();
+        renderAll();
+      });
+    });
+  }
+
+  function renderTable(rows) {
+    const tbl = $("tbl");
+    const moreBtn = $("more");
+    if (!rows.length) {
+      tbl.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--mut);padding:20px">Sem registros para exibir.</td></tr>`;
+      moreBtn.style.display = "none";
+      return;
+    }
+
+    const byMaq = new Map();
+    for (const r of rows) {
+      const key = `${r.grupo}||${r.maquina}`;
+      if (!byMaq.has(key)) {
+        byMaq.set(key, { grupo: r.grupo, maquina: r.maquina, tt: 0, tp: 0, f: 0 });
+      }
+      const item = byMaq.get(key);
+      item.tt += r.tempo_trabalhado;
+      item.tp += r.tempo_parado;
+      item.f += r.falhas;
+    }
+
+    const list = [...byMaq.values()]
+      .map(x => ({ ...x, m: calcMetrics(x.tt, x.tp, x.f) }))
+      .sort((a, b) => a.m.disp - b.m.disp);
+
+    const limit = showAllRows ? list.length : Math.min(8, list.length);
+    const visible = list.slice(0, limit);
+
+    let html = `
+      <thead>
+        <tr>
+          <th>Máquina</th>
+          <th>Grupo</th>
+          <th>Disponibilidade</th>
+          <th>Status</th>
+          <th>MTTR (min)</th>
+          <th>MTBF (min)</th>
+          <th>Parada (min)</th>
+          <th>Falhas</th>
+        </tr>
+      </thead>
+      <tbody>
+    `;
+
+    for (const row of visible) {
+      const ok = row.m.disp >= META;
+      html += `
+        <tr>
+          <td><b>${escapeHtml(row.maquina)}</b></td>
+          <td>${escapeHtml(row.grupo)}</td>
+          <td style="font-weight:600;color:${ok ? "var(--ok)" : "var(--bad)"}">${fmtNum(row.m.disp, 1)}%</td>
+          <td><span class="chip" style="background:${ok ? "var(--ok)" : "var(--bad)"}">${ok ? "Na meta" : "Abaixo"}</span></td>
+          <td>${fmtNum(row.m.mttr, 1)}</td>
+          <td>${fmtNum(row.m.mtbf, 1)}</td>
+          <td>${fmtInt(row.tp)}</td>
+          <td>${fmtInt(row.f)}</td>
+        </tr>
+      `;
+    }
+    html += `</tbody>`;
+    tbl.innerHTML = html;
+
+    if (list.length > 8) {
+      moreBtn.style.display = "inline-block";
+      moreBtn.textContent = showAllRows ? "Mostrar menos" : `Ver todas (${list.length} máquinas)`;
+    } else {
+      moreBtn.style.display = "none";
+    }
+  }
+
+  function renderAll() {
+    const filtered = getFilteredData();
+    const withoutMachine = getFilteredWithoutMachine();
+
+    renderKpis(filtered);
+    renderMonthlyLineChart("cDisp", filtered, "disp", {
+      title: "Disponibilidade",
+      suffix: "%",
+      minY: 0,
+      maxY: 100,
+      goalLine: META,
+      lineColor: "var(--pri)",
+      pointColorFn: v => v >= META ? "var(--ok)" : "var(--bad)",
+      ariaLabel: "Disponibilidade mensal"
+    });
+    renderMonthlyLineChart("cMttr", filtered, "mttr", {
+      title: "MTTR",
+      suffix: " min",
+      minY: 0,
+      lineColor: "var(--pri)",
+      ariaLabel: "MTTR mensal"
+    });
+    renderMonthlyLineChart("cMtbf", filtered, "mtbf", {
+      title: "MTBF",
+      suffix: " min",
+      minY: 0,
+      lineColor: "var(--ok)",
+      ariaLabel: "MTBF mensal"
+    });
+    renderGroupBarChart(withoutMachine);
+    renderTable(filtered);
+  }
+
+  async function loadCsvFromUrl(url, isAuto = false) {
+    const targetUrl = (url || csvUrl || "./dados.csv").trim();
+    const sep = targetUrl.includes("?") ? "&" : "?";
+    const bustUrl = `${targetUrl}${sep}_t=${Date.now()}`;
+
+    try {
+      const res = await fetch(bustUrl, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      const parsed = normalizeRows(parseCsvText(text));
+      if (!parsed.length) {
+        throw new Error("CSV sem linhas válidas");
+      }
+      rawData = parsed;
+      showAllRows = false;
+      populateFilters();
+      renderAll();
+      const nowStr = new Date().toLocaleTimeString("pt-BR");
+      setStatus(
+        "ok",
+        `Atualização automática ativa (a cada 60s) · Última leitura: ${nowStr}`,
+        `Carregados <b>${parsed.length}</b> registros de <code>${escapeHtml(targetUrl)}</code>.`
+      );
+    } catch (err) {
+      if (!rawData.length) {
+        rawData = normalizeRows(SAMPLE_ROWS);
+        populateFilters();
+        renderAll();
+      }
+      const isFileProtocol = window.location.protocol === "file:";
+      const hint = isFileProtocol
+        ? `Você abriu o arquivo direto pelo navegador (<code>file://</code>), o que costuma bloquear leitura automática de <code>dados.csv</code>. Use um servidor local (ex.: Live Server / Python HTTP) ou envie a planilha manualmente abaixo.`
+        : `Não foi possível ler <code>${escapeHtml(targetUrl)}</code> (${escapeHtml(err.message)}). Exibindo dados carregados/exemplo.`;
+      setStatus(
+        isAuto ? "warn" : "err",
+        `Falha ao ler ${targetUrl} (verificando novamente em 60s)`,
+        hint
+      );
+    }
+  }
+
+  function handleFileUpload(file) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+      try {
+        let records = [];
+        if (name.endsWith(".csv")) {
+          const text = new TextDecoder("utf-8").decode(e.target.result);
+          records = parseCsvText(text);
+        } else {
+          if (typeof XLSX === "undefined") {
+            throw new Error("Biblioteca XLSX não carregada");
+          }
+          const wb = XLSX.read(e.target.result, { type: "array" });
+          const firstSheet = wb.SheetNames[0];
+          records = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: "" });
+        }
+
+        const normalized = normalizeRows(records);
+        if (!normalized.length) {
+          throw new Error("Nenhuma linha válida encontrada na planilha");
+        }
+        rawData = normalized;
+        showAllRows = false;
+        populateFilters();
+        renderAll();
+        setStatus(
+          "ok",
+          `Planilha carregada: ${file.name}`,
+          `Importados <b>${normalized.length}</b> registros do arquivo <code>${escapeHtml(file.name)}</code>.`
+        );
+      } catch (err) {
+        setStatus("err", "Erro ao processar arquivo", `Detalhe: ${escapeHtml(err.message)}`);
+      }
+    };
+
+    reader.readAsArrayBuffer(file);
+  }
+
+  function applyTheme(mode) {
+    const root = document.documentElement;
+    if (mode === "dark") {
+      root.setAttribute("data-theme", "dark");
+      $("btnTheme").textContent = "Tema: Escuro";
+    } else if (mode === "light") {
+      root.setAttribute("data-theme", "light");
+      $("btnTheme").textContent = "Tema: Claro";
+    } else {
+      root.removeAttribute("data-theme");
+      $("btnTheme").textContent = "Tema: Automático";
+    }
+    localStorage.setItem(STORAGE_THEME_KEY, mode);
+    if (rawData.length) renderAll();
+  }
+
+  $("fAno").addEventListener("change", () => { populateFilters(); renderAll(); });
+  $("fGrp").addEventListener("change", () => { populateFilters(); renderAll(); });
+  $("fMaq").addEventListener("change", () => { renderAll(); });
+  $("fDe").addEventListener("change", () => {
+    if (Number($("fDe").value) > Number($("fAte").value)) $("fAte").value = $("fDe").value;
+    renderAll();
+  });
+  $("fAte").addEventListener("change", () => {
+    if (Number($("fAte").value) < Number($("fDe").value)) $("fDe").value = $("fAte").value;
+    renderAll();
+  });
+
+  $("more").addEventListener("click", () => {
+    showAllRows = !showAllRows;
+    renderTable(getFilteredData());
+  });
+
+  $("btnReloadCsv").addEventListener("click", () => loadCsvFromUrl(csvUrl, false));
+  $("btnToggleCsvUrl").addEventListener("click", () => {
+    const box = $("csvUrlBox");
+    const open = box.style.display === "none";
+    box.style.display = open ? "block" : "none";
+    if (open) $("csvUrlInput").value = csvUrl;
+  });
+  $("btnSaveCsvUrl").addEventListener("click", () => {
+    const nextUrl = $("csvUrlInput").value.trim() || "./dados.csv";
+    csvUrl = nextUrl;
+    localStorage.setItem(STORAGE_URL_KEY, csvUrl);
+    $("csvUrlBox").style.display = "none";
+    loadCsvFromUrl(csvUrl, false);
+  });
+
+  $("btnSampleData").addEventListener("click", () => {
+    rawData = normalizeRows(SAMPLE_ROWS);
+    showAllRows = false;
+    populateFilters();
+    renderAll();
+    setStatus("ok", "Dados de exemplo carregados", `Exibindo <b>${rawData.length}</b> registros de exemplo da ADESI Coating.`);
+  });
+
+  $("fileInput").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0];
+    if (f) handleFileUpload(f);
+    e.target.value = "";
+  });
+
+  const savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || "auto";
+  applyTheme(savedTheme);
+  $("btnTheme").addEventListener("click", () => {
+    const cur = localStorage.getItem(STORAGE_THEME_KEY) || "auto";
+    const next = cur === "auto" ? "light" : (cur === "light" ? "dark" : "auto");
+    applyTheme(next);
+  });
+
+  loadCsvFromUrl(csvUrl, true);
+  setInterval(() => loadCsvFromUrl(csvUrl, true), 60000);
+})();
+</script>
+</body>
+</html>
